@@ -1,0 +1,6 @@
+{
+  "name": "شُبُهات | SHUBUHAT",
+  "description": "منصة فكرية وبحثية متكاملة لمعالجة الإشكالات الفلسفية والعقدية والتاريخية والعلمية بالبرهان العقلي والنقلي الموثّق.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

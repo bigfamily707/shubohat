@@ -1,0 +1,176 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile for personalized study paths, role access, and language preference.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 180 },
+        "role": { "type": "string", "enum": ["reader", "researcher", "admin"] },
+        "preferredLanguage": { "type": "string", "enum": ["ar", "en", "fr"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "role", "preferredLanguage", "createdAt", "updatedAt"]
+    },
+    "Article": {
+      "title": "Article",
+      "description": "Structured 13-part research article in the Shubuhat Knowledge Encyclopedia with editorial workflow.",
+      "type": "object",
+      "properties": {
+        "slug": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "title": { "type": "string", "minLength": 4, "maxLength": 240 },
+        "subtitle": { "type": "string", "maxLength": 400 },
+        "topicId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "difficulty": { "type": "string", "enum": ["مبتدئ", "متوسط", "متقدم"] },
+        "readingTimeMinutes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["draft", "research_review", "editorial_review", "approved", "published"] },
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorName": { "type": "string", "minLength": 2, "maxLength": 120 },
+        "summary": { "type": "string", "minLength": 10, "maxLength": 1500 },
+        "introduction": { "type": "string", "maxLength": 6000 },
+        "disputePoint": { "type": "string", "maxLength": 6000 },
+        "strongestObjection": { "type": "string", "maxLength": 6000 },
+        "historicalBackground": { "type": "string", "maxLength": 6000 },
+        "assumptionsAnalysis": { "type": "string", "maxLength": 6000 },
+        "logicalAnalysis": { "type": "string", "maxLength": 8000 },
+        "quranHadithEvidence": { "type": "string", "maxLength": 8000 },
+        "scientificHistoricalEvidence": { "type": "string", "maxLength": 8000 },
+        "counterObjections": { "type": "string", "maxLength": 8000 },
+        "conclusion": { "type": "string", "maxLength": 5000 },
+        "sourcesCount": { "type": "integer" },
+        "version": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["slug", "title", "topicId", "difficulty", "readingTimeMinutes", "status", "authorUid", "authorName", "summary", "version", "createdAt", "updatedAt"]
+    },
+    "SubmittedQuestion": {
+      "title": "SubmittedQuestion",
+      "description": "Moderated user-submitted question for editorial review.",
+      "type": "object",
+      "properties": {
+        "authorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "authorLabel": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "title": { "type": "string", "minLength": 5, "maxLength": 280 },
+        "details": { "type": "string", "minLength": 10, "maxLength": 3000 },
+        "topicId": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "visibility": { "type": "string", "enum": ["public", "private"] },
+        "isAnonymous": { "type": "boolean" },
+        "status": { "type": "string", "enum": ["pending_review", "in_research", "answered", "archived"] },
+        "editorialResponse": { "type": "string", "maxLength": 6000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["authorUid", "authorLabel", "title", "details", "topicId", "visibility", "isAnonymous", "status", "createdAt", "updatedAt"]
+    },
+    "Bookmark": {
+      "title": "Bookmark",
+      "description": "User saved article bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "articleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "articleTitle": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "articleId", "articleTitle", "topicId", "createdAt"]
+    },
+    "ReadingHistoryItem": {
+      "title": "ReadingHistoryItem",
+      "description": "Tracks user article reading progress and completed learning lessons.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "itemType": { "type": "string", "enum": ["article", "lesson"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 240 },
+        "progressPercent": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "itemId", "itemType", "title", "progressPercent", "updatedAt"]
+    },
+    "LearningProgress": {
+      "title": "LearningProgress",
+      "description": "Personal question journey and structured learning path progress.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pathId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "selectedTopic": { "type": "string", "maxLength": 120 },
+        "completedSteps": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "pathId", "completedSteps", "updatedAt"]
+    },
+    "QuestionFeedback": {
+      "title": "QuestionFeedback",
+      "description": "Clarity and usefulness feedback submitted by authenticated readers on answers.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "articleId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "clarityRating": { "type": "integer" },
+        "helpful": { "type": "boolean" },
+        "note": { "type": "string", "maxLength": 600 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "articleId", "clarityRating", "helpful", "createdAt"]
+    },
+    "LibrarySource": {
+      "title": "LibrarySource",
+      "description": "Verified primary or secondary reference in the Digital Library & Sources Center.",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "author": { "type": "string", "minLength": 2, "maxLength": 160 },
+        "category": { "type": "string", "minLength": 2, "maxLength": 80 },
+        "sourceKind": { "type": "string", "enum": ["primary", "secondary"] },
+        "language": { "type": "string", "maxLength": 40 },
+        "publicationInfo": { "type": "string", "maxLength": 240 },
+        "description": { "type": "string", "maxLength": 1200 },
+        "externalUrl": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["title", "author", "category", "sourceKind", "language", "description", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "User profile documents isolated by owner UID and admin."
+    },
+    "/users/{userId}/bookmarks/{bookmarkId}": {
+      "schema": { "$ref": "#/entities/Bookmark" },
+      "description": "User saved article bookmarks."
+    },
+    "/users/{userId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/ReadingHistoryItem" },
+      "description": "User reading progress and history."
+    },
+    "/users/{userId}/learning_paths/{pathId}": {
+      "schema": { "$ref": "#/entities/LearningProgress" },
+      "description": "User structured path progress."
+    },
+    "/articles/{articleId}": {
+      "schema": { "$ref": "#/entities/Article" },
+      "description": "Knowledge Encyclopedia articles with editorial workflow states."
+    },
+    "/submitted_questions/{questionId}": {
+      "schema": { "$ref": "#/entities/SubmittedQuestion" },
+      "description": "Moderated questions submitted to editorial board."
+    },
+    "/question_feedback/{feedbackId}": {
+      "schema": { "$ref": "#/entities/QuestionFeedback" },
+      "description": "Reader clarity and usefulness feedback on encyclopedia answers."
+    },
+    "/sources/{sourceId}": {
+      "schema": { "$ref": "#/entities/LibrarySource" },
+      "description": "Curated academic and primary source catalog."
+    }
+  }
+}

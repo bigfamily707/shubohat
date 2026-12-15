@@ -1,0 +1,325 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'azizdaoudi1996@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'preferredLanguage', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 180)) &&
+        data.role in ['reader', 'researcher', 'admin'] &&
+        data.preferredLanguage in ['ar', 'en', 'fr'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidBookmark(data, userId) {
+      return data.keys().hasAll(['userId', 'articleId', 'articleTitle', 'topicId', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'articleId', 'articleTitle', 'topicId', 'createdAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.articleId is string && data.articleId.size() >= 1 && data.articleId.size() <= 128 &&
+        data.articleTitle is string && data.articleTitle.size() >= 1 && data.articleTitle.size() <= 240 &&
+        data.topicId is string && data.topicId.size() >= 1 && data.topicId.size() <= 80 &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidReadingHistory(data, userId) {
+      return data.keys().hasAll(['userId', 'itemId', 'itemType', 'title', 'progressPercent', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'itemId', 'itemType', 'title', 'progressPercent', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.itemId is string && data.itemId.size() >= 1 && data.itemId.size() <= 128 &&
+        data.itemType in ['article', 'lesson'] &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 240 &&
+        data.progressPercent is int && data.progressPercent >= 0 && data.progressPercent <= 100 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidLearningProgress(data, userId) {
+      return data.keys().hasAll(['userId', 'pathId', 'completedSteps', 'updatedAt']) &&
+        data.keys().hasOnly(['userId', 'pathId', 'selectedTopic', 'completedSteps', 'updatedAt']) &&
+        data.userId is string && data.userId == userId && data.userId.size() <= 128 &&
+        data.pathId is string && data.pathId.size() >= 1 && data.pathId.size() <= 128 &&
+        (!('selectedTopic' in data) || (data.selectedTopic is string && data.selectedTopic.size() <= 120)) &&
+        data.completedSteps is list && data.completedSteps.size() <= 50 &&
+        (data.completedSteps.size() == 0 || data.completedSteps[0] is string) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidArticle(data) {
+      return data.keys().hasAll([
+          'slug', 'title', 'topicId', 'difficulty', 'readingTimeMinutes',
+          'status', 'authorUid', 'authorName', 'summary', 'version', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'slug', 'title', 'subtitle', 'topicId', 'difficulty', 'readingTimeMinutes',
+          'status', 'authorUid', 'authorName', 'summary', 'introduction', 'disputePoint',
+          'strongestObjection', 'historicalBackground', 'assumptionsAnalysis',
+          'logicalAnalysis', 'quranHadithEvidence', 'scientificHistoricalEvidence',
+          'counterObjections', 'conclusion', 'sourcesCount', 'version', 'createdAt', 'updatedAt'
+        ]) &&
+        data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 160 &&
+        data.title is string && data.title.size() >= 4 && data.title.size() <= 240 &&
+        (!('subtitle' in data) || (data.subtitle is string && data.subtitle.size() <= 400)) &&
+        data.topicId is string && data.topicId.size() >= 2 && data.topicId.size() <= 80 &&
+        data.difficulty in ['مبتدئ', 'متوسط', 'متقدم'] &&
+        data.readingTimeMinutes is int && data.readingTimeMinutes >= 1 && data.readingTimeMinutes <= 180 &&
+        data.status in ['draft', 'research_review', 'editorial_review', 'approved', 'published'] &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorName is string && data.authorName.size() >= 2 && data.authorName.size() <= 120 &&
+        data.summary is string && data.summary.size() >= 10 && data.summary.size() <= 1500 &&
+        (!('introduction' in data) || (data.introduction is string && data.introduction.size() <= 6000)) &&
+        (!('disputePoint' in data) || (data.disputePoint is string && data.disputePoint.size() <= 6000)) &&
+        (!('strongestObjection' in data) || (data.strongestObjection is string && data.strongestObjection.size() <= 6000)) &&
+        (!('historicalBackground' in data) || (data.historicalBackground is string && data.historicalBackground.size() <= 6000)) &&
+        (!('assumptionsAnalysis' in data) || (data.assumptionsAnalysis is string && data.assumptionsAnalysis.size() <= 6000)) &&
+        (!('logicalAnalysis' in data) || (data.logicalAnalysis is string && data.logicalAnalysis.size() <= 8000)) &&
+        (!('quranHadithEvidence' in data) || (data.quranHadithEvidence is string && data.quranHadithEvidence.size() <= 8000)) &&
+        (!('scientificHistoricalEvidence' in data) || (data.scientificHistoricalEvidence is string && data.scientificHistoricalEvidence.size() <= 8000)) &&
+        (!('counterObjections' in data) || (data.counterObjections is string && data.counterObjections.size() <= 8000)) &&
+        (!('conclusion' in data) || (data.conclusion is string && data.conclusion.size() <= 5000)) &&
+        (!('sourcesCount' in data) || (data.sourcesCount is int && data.sourcesCount >= 0 && data.sourcesCount <= 200)) &&
+        data.version is int && data.version >= 1 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidSubmittedQuestion(data) {
+      return data.keys().hasAll([
+          'authorUid', 'authorLabel', 'title', 'details', 'topicId',
+          'visibility', 'isAnonymous', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'authorUid', 'authorLabel', 'title', 'details', 'topicId',
+          'visibility', 'isAnonymous', 'status', 'editorialResponse', 'createdAt', 'updatedAt'
+        ]) &&
+        data.authorUid is string && data.authorUid.size() >= 1 && data.authorUid.size() <= 128 &&
+        data.authorLabel is string && data.authorLabel.size() >= 1 && data.authorLabel.size() <= 120 &&
+        data.title is string && data.title.size() >= 5 && data.title.size() <= 280 &&
+        data.details is string && data.details.size() >= 10 && data.details.size() <= 3000 &&
+        data.topicId is string && data.topicId.size() >= 2 && data.topicId.size() <= 80 &&
+        data.visibility in ['public', 'private'] &&
+        data.isAnonymous is bool &&
+        data.status in ['pending_review', 'in_research', 'answered', 'archived'] &&
+        (!('editorialResponse' in data) || (data.editorialResponse is string && data.editorialResponse.size() <= 6000)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidQuestionFeedback(data) {
+      return data.keys().hasAll(['userId', 'articleId', 'clarityRating', 'helpful', 'createdAt']) &&
+        data.keys().hasOnly(['userId', 'articleId', 'clarityRating', 'helpful', 'note', 'createdAt']) &&
+        data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.articleId is string && data.articleId.size() >= 1 && data.articleId.size() <= 128 &&
+        data.clarityRating is int && data.clarityRating >= 1 && data.clarityRating <= 5 &&
+        data.helpful is bool &&
+        (!('note' in data) || (data.note is string && data.note.size() <= 600)) &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidLibrarySource(data) {
+      return data.keys().hasAll(['title', 'author', 'category', 'sourceKind', 'language', 'description', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['title', 'author', 'category', 'sourceKind', 'language', 'publicationInfo', 'description', 'externalUrl', 'createdAt', 'updatedAt']) &&
+        data.title is string && data.title.size() >= 2 && data.title.size() <= 240 &&
+        data.author is string && data.author.size() >= 2 && data.author.size() <= 160 &&
+        data.category is string && data.category.size() >= 2 && data.category.size() <= 80 &&
+        data.sourceKind in ['primary', 'secondary'] &&
+        data.language is string && data.language.size() >= 2 && data.language.size() <= 40 &&
+        (!('publicationInfo' in data) || (data.publicationInfo is string && data.publicationInfo.size() <= 240)) &&
+        data.description is string && data.description.size() >= 4 && data.description.size() <= 1200 &&
+        (!('externalUrl' in data) || (data.externalUrl is string && data.externalUrl.size() <= 500)) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && (isOwner(uid) || isAdmin());
+      allow list, write: if false;
+    }
+
+    match /test/connection {
+      allow get: if true;
+      allow list, write: if false;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerified() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'reader' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) && isVerified() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isValidId(userId) && isValidId(bookmarkId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(bookmarkId) && isVerified() && isOwner(userId) &&
+          isValidBookmark(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(bookmarkId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      match /history/{historyId} {
+        allow get: if isValidId(userId) && isValidId(historyId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(historyId) && isVerified() && isOwner(userId) &&
+          isValidReadingHistory(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(historyId) && isVerified() && isOwner(userId) &&
+          isValidReadingHistory(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().itemId == existing().itemId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['progressPercent', 'title', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(historyId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+
+      match /learning_paths/{pathId} {
+        allow get: if isValidId(userId) && isValidId(pathId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+        allow create: if isValidId(userId) && isValidId(pathId) && isVerified() && isOwner(userId) &&
+          isValidLearningProgress(incoming(), userId) &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) && isValidId(pathId) && isVerified() && isOwner(userId) &&
+          isValidLearningProgress(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().pathId == existing().pathId &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['completedSteps', 'selectedTopic', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(pathId) && isVerified() && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    match /articles/{articleId} {
+      allow get: if isValidId(articleId) && (existing().status == 'published' || isAdmin());
+      allow list: if existing().status == 'published' || isAdmin();
+      allow create: if isValidId(articleId) && isAdmin() &&
+        isValidArticle(incoming()) &&
+        incoming().authorUid == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(articleId) && isAdmin() &&
+        isValidArticle(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'slug', 'title', 'subtitle', 'topicId', 'difficulty', 'readingTimeMinutes',
+          'status', 'authorName', 'summary', 'introduction', 'disputePoint', 'strongestObjection',
+          'historicalBackground', 'assumptionsAnalysis', 'logicalAnalysis',
+          'quranHadithEvidence', 'scientificHistoricalEvidence', 'counterObjections',
+          'conclusion', 'sourcesCount', 'version', 'updatedAt'
+        ]);
+      allow delete: if isValidId(articleId) && isAdmin();
+    }
+
+    match /submitted_questions/{questionId} {
+      allow get: if isValidId(questionId) && (
+        (existing().visibility == 'public' && existing().status == 'answered') ||
+        (isSignedIn() && existing().authorUid == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if (existing().visibility == 'public' && existing().status == 'answered') ||
+        (isSignedIn() && existing().authorUid == request.auth.uid) ||
+        isAdmin();
+      allow create: if isValidId(questionId) && isValidSubmittedQuestion(incoming()) &&
+        incoming().status == 'pending_review' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time &&
+        !('editorialResponse' in incoming()) &&
+        (
+          (isVerified() && incoming().authorUid == request.auth.uid) ||
+          (!isSignedIn() && incoming().authorUid == 'guest' && incoming().isAnonymous == true)
+        );
+      allow update: if isValidId(questionId) && isAdmin() &&
+        isValidSubmittedQuestion(incoming()) &&
+        incoming().authorUid == existing().authorUid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'editorialResponse', 'visibility', 'updatedAt']);
+      allow delete: if isValidId(questionId) && isAdmin();
+    }
+
+    match /question_feedback/{feedbackId} {
+      allow get: if isValidId(feedbackId) && ((isSignedIn() && existing().userId == request.auth.uid) || isAdmin());
+      allow list: if (isSignedIn() && existing().userId == request.auth.uid) || isAdmin();
+      allow create: if isValidId(feedbackId) && isVerified() &&
+        isValidQuestionFeedback(incoming()) &&
+        incoming().userId == request.auth.uid &&
+        incoming().createdAt == request.time;
+      allow update, delete: if isValidId(feedbackId) && isAdmin();
+    }
+
+    match /sources/{sourceId} {
+      allow get: if isValidId(sourceId);
+      allow list: if true;
+      allow create: if isValidId(sourceId) && isAdmin() &&
+        isValidLibrarySource(incoming()) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(sourceId) && isAdmin() &&
+        isValidLibrarySource(incoming()) &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'author', 'category', 'sourceKind', 'language',
+          'publicationInfo', 'description', 'externalUrl', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sourceId) && isAdmin();
+    }
+  }
+}
