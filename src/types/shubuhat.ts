@@ -153,14 +153,28 @@ export interface ComparativeTopic {
   title: string;
   subtitle: string;
   historicalContext: string;
+  coreDistinction?: string;
+  relatedArticleId?: string;
   traditions: {
     aspect: string;
     islam: string;
     christianity?: string;
     judaism?: string;
+    eastern?: string;
+    secular?: string;
     references: string;
   }[];
   methodologicalNote: string;
+}
+
+export interface IslamCoreDistinction {
+  id: string;
+  numeral: string;
+  title: string;
+  islamPosition: string;
+  contrastSummary: string;
+  verseRef?: string;
+  articleId: string;
 }
 
 export interface SciencePhilosophyModule {

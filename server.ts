@@ -342,8 +342,8 @@ app.post('/api/ai/dialog', async (req, res) => {
     res.json({ result: parsed });
   } catch (error: unknown) {
     const rawMsg = error instanceof Error ? error.message : 'Unknown error';
-    console.error('AI dialog error:', rawMsg.slice(0, 220));
     if (rawMsg.includes('OPENAI_HTTP_401') || rawMsg.includes('OPENAI_HTTP_403')) {
+      console.warn('AI dialog OpenAI auth status:', rawMsg.slice(0, 80));
       res.status(401).json({
         error: 'مفتاح OPENAI_API_KEY غير صالح أو منتهي الصلاحية. يرجى التحقق منه في Settings > Secrets.',
       });
@@ -355,6 +355,7 @@ app.post('/api/ai/dialog', async (req, res) => {
       rawMsg.includes('403') ||
       rawMsg.includes('leaked')
     ) {
+      console.warn('AI dialog provider rejected API key (403).');
       res.status(403).json({
         error:
           'مفتاح الذكاء الاصطناعي غير صالح أو تم إيقافه. يرجى ضبط OPENAI_API_KEY أو GEMINI_API_KEY في لوحة Settings > Secrets.',
@@ -362,11 +363,13 @@ app.post('/api/ai/dialog', async (req, res) => {
       return;
     }
     if (rawMsg.includes('OPENAI_HTTP_429') || rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('429')) {
+      console.warn('AI dialog rate/quota limit reached (429).');
       res.status(429).json({
         error: 'تم تجاوز حد الطلبات أو الرصيد المتاح لمفتاح الذكاء الاصطناعي حالياً. يرجى المراجعة والمحاولة لاحقاً.',
       });
       return;
     }
+    console.error('AI dialog error:', rawMsg.slice(0, 220));
     res.status(500).json({ error: 'تعذر إتمام المحاورة في الوقت الحالي.' });
   }
 });
